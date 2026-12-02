@@ -2,12 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/x-icon" href="/assets/images/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Nonograms / Picross | Logic Puzzle Game</title>
     <meta name="description" content="Solve nonogram puzzles by filling grids to match row and column number clues. Features smooth drag painting and contradiction detection. 12 puzzles across 4 difficulty levels." />
     <meta name="keywords" content="nonograms, picross, griddlers, logic puzzle, picture puzzle, paint by numbers, brain game" />
-    <meta name="author" content="Luke Steuber" />
     <meta name="theme-color" content="#f6f7fb" />
 
     <!-- Open Graph / Facebook -->
@@ -22,7 +21,7 @@
     <meta name="twitter:description" content="Solve logic puzzles by filling grid cells based on number clues. 12 puzzles from easy to expert difficulty." />
     <meta name="twitter:image" content="/games/nonograms/social-card.png" />
 
-    <link rel="stylesheet" id="puzzleStyles" href="/games/nonograms/style.css" data-local="style.css" />
+    <link rel="stylesheet" href="style.css" />
 </head>
 <body>
     <main class="app-shell">
@@ -82,13 +81,14 @@
             <button type="button" class="tool" data-tool="clear" aria-pressed="false">Clear</button>
         </section>
         <section class="puzzle-shell">
-            <div class="corner" aria-hidden="true">
-                <p id="statusLine">Drag to paint. Auto-marking keeps contradictions obvious.</p>
+            <div class="corner">
+                <p id="statusLine" role="status">Drag to paint. Auto-marking keeps contradictions obvious.</p>
             </div>
             <div class="column-hints" id="columnHints" aria-label="Column hints"></div>
             <div class="row-hints" id="rowHints" aria-label="Row hints"></div>
-            <div class="grid" id="grid" role="grid" aria-label="Nonogram grid"></div>
+            <div class="grid" id="grid" role="grid" aria-label="Nonogram grid" aria-describedby="gridInstructions"></div>
         </section>
+        <p id="gridInstructions">Use arrow keys to move between cells. Press Space or Enter to paint with the selected tool. Tab leaves the grid.</p>
         <section class="legend">
             <span class="legend-item filled">Filled</span>
             <span class="legend-item marked">Empty</span>
@@ -132,23 +132,7 @@
             <button type="button" id="celebrationClose" class="celebration-btn secondary">Close</button>
         </div>
     </div>
-    <script type="module" id="puzzleModule" src="/games/nonograms/app.js" data-local="app.js"></script>
-    <script>
-        if (window.location.protocol === "file:") {
-            const style = document.getElementById("puzzleStyles");
-            if (style && style.dataset.local) {
-                style.href = style.dataset.local;
-            }
-            const moduleScript = document.getElementById("puzzleModule");
-            if (moduleScript && moduleScript.dataset.local) {
-                const fallback = document.createElement("script");
-                fallback.type = "module";
-                fallback.src = moduleScript.dataset.local;
-                document.body.appendChild(fallback);
-                moduleScript.remove();
-            }
-        }
-    </script>
+    <script type="module" src="app.js"></script>
     <!-- GoatCounter Analytics -->
     <script data-goatcounter="https://stats.dr.eamer.dev/count"
             async src="https://stats.dr.eamer.dev/count.js"></script>

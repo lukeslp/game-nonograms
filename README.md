@@ -1,164 +1,53 @@
 # Nonograms / Picross
 
-A minimalist browser-based implementation of the classic nonogram (picross) logic puzzle game. Solve logic puzzles by filling grid cells based on number clues to reveal hidden pictures.
+A browser-based nonogram (picross) logic puzzle game. Fill grid cells based on number clues to reveal hidden pictures.
 
-## About
+## Play locally
 
-Nonograms (also known as Picross, Griddlers, or Paint by Numbers) are picture logic puzzles where you fill in cells on a grid to reveal a hidden image. Numbers on the side and top of the grid indicate how many consecutive cells should be filled in each row or column. These puzzles originated in Japan and have become popular worldwide as an engaging logic challenge.
+There are no dependencies to install or build steps. From the repository directory, start a local HTTP server with Python 3:
 
-## Features
-
-- **12 Built-in Puzzles** across four difficulty levels (Easy 5×5, Medium 10×10, Hard 12×12, Expert 15×15)
-- **Smooth Drag-to-Paint Interface** for quick cell filling
-- **Three Painting Tools**: Fill cells, Mark empty cells, or Clear cells
-- **Auto-Marking System** automatically marks remaining cells in solved rows/columns (optional)
-- **Real-time Contradiction Detection** highlights errors as you make them
-- **Progress Tracking** saves completed puzzles and statistics to localStorage
-- **Achievement System** tracks milestones and perfect solves
-- **Daily Puzzle Mode** with streak tracking
-- **Shuffle Button** to randomize puzzle order
-- **Works Offline** - No server needed; the hosted page loads a GoatCounter page-view counter, which fails silently offline
-- **Responsive Design** works on desktop, tablet, and mobile devices
-- **Accessibility Features** including ARIA labels and keyboard support
-
-## How to Play
-
-### Getting Started
-
-1. Open `index.html` in a modern web browser, or play it at [dr.eamer.dev/games/nonograms/](https://dr.eamer.dev/games/nonograms/)
-2. Select a puzzle from the dropdown menu
-3. Choose your painting tool (Fill, Mark Empty, or Clear)
-4. Click and drag across cells to paint them with your selected tool
-5. Match the number clues for each row and column
-6. The puzzle is complete when all cells are correctly filled
-
-### Understanding the Rules
-
-- **Number Clues** indicate groups of consecutive filled cells
-- **Multiple Numbers** mean multiple separated groups must appear in that order
-- **At Least One Empty Cell** must separate each group
-- **Zero Clue** (no numbers) means the entire row/column should be empty
-- **Contradictions** glow pink when your filled cells don't match the clues
-
-### Tips for Solving
-
-1. Start with rows/columns that have the most filled cells or largest numbers
-2. Look for rows/columns where the numbers add up close to the total length
-3. Use the "Mark Empty" tool to track cells you know are empty
-4. Enable "Auto-mark solved lines" to automatically fill remaining cells
-5. Watch for contradictions - they appear immediately as you paint
-
-## Controls
-
-### Mouse/Touch
-
-- **Click and Drag**: Paint cells with the selected tool
-- **Right Click**: Prevented to avoid context menu interference
-
-### Tool Selection
-
-- **Fill Tool**: Mark cells as filled (dark color)
-- **Mark Empty Tool**: Mark cells with an "×" to indicate they should be empty
-- **Clear Tool**: Remove all marks from cells
-
-### Buttons
-
-- **Puzzle Dropdown**: Select from available puzzles
-- **Reset Button**: Clear the current puzzle and start over
-- **Shuffle Button**: Load a random puzzle
-- **Auto-mark Checkbox**: Toggle automatic marking of solved lines
-
-### Visual Feedback
-
-- **Green Hints**: Row/column is correctly solved
-- **Pink Highlights**: Contradictions detected in that row/column
-- **Status Line**: Provides contextual feedback and instructions
-
-## Number Clues
-
-- Numbers indicate groups of consecutive filled cells
-- Multiple numbers mean multiple separated groups
-- Groups must appear in the order shown
-- At least one empty cell must separate each group
-
-## Puzzle Difficulty Levels
-
-- **Easy (5×5)**: Heart, Arrow, House - Perfect for beginners
-- **Medium (10×10)**: Lantern, Umbrella, Rocket - Increased complexity
-- **Hard (12×12)**: Sprout, Butterfly, Sailboat - Requires careful logic
-- **Expert (15×15)**: Compass Burst, Owl, Castle - Master-level challenges
-
-## Technical Details
-
-### Architecture
-
-- **Pure Vanilla JavaScript** - No frameworks or dependencies
-- **Modern ES6+ Syntax** - Arrow functions, destructuring, template literals
-- **CSS Grid Layout** - Responsive puzzle grid system
-- **Pointer Events API** - Unified touch and mouse handling
-- **localStorage API** - Progress and statistics persistence
-- **CSS Variables** - Dynamic theming and grid sizing
-- **Document Fragments** - Efficient DOM manipulation
-- **ARIA Attributes** - Accessibility support
-
-### Performance Features
-
-- Efficient grid rendering with document fragments
-- Minimal DOM manipulation during painting
-- CSS-based visual feedback (no JavaScript animation)
-- Pointer capture for smooth drag interactions
-- Event delegation for grid interactions
-
-## Browser Compatibility
-
-Works in all modern browsers with ES6+ support:
-
-- **Chrome/Edge**: 90+
-- **Firefox**: 88+
-- **Safari**: 14+
-- **Opera**: 76+
-- **Mobile Browsers**: iOS Safari 14+, Chrome Mobile 90+
-
-### Required Browser Features
-
-- ES6 JavaScript (arrow functions, template literals, destructuring)
-- CSS Grid and CSS Variables
-- Pointer Events API
-- localStorage API
-- Object.freeze()
-
-## File Structure
-
-```
-nonograms/
-├── index.html       # Main game page with semantic HTML5
-├── app.js           # Game logic and state management (~1,070 lines)
-├── style.css        # Responsive styles with CSS Grid (~930 lines)
-├── icon.svg         # Game icon
-├── social-card.png  # Social media preview image
-└── README.md        # This documentation file
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-## Code Quality
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in a modern browser. Stop the server with Ctrl+C. Use HTTP rather than opening `index.html` directly because the game loads JavaScript as an ES module.
 
-- **Zero Dependencies** - No external libraries or frameworks
-- **Modern JavaScript** - ES6+ features throughout
-- **JSDoc Comments** - Comprehensive function documentation
-- **Semantic HTML** - Proper ARIA roles and labels
-- **Mobile-First CSS** - Responsive breakpoints for all devices
-- **No Build Step** - Runs directly in browser
+The hosted game is at [dr.eamer.dev/games/nonograms/](https://dr.eamer.dev/games/nonograms/).
+
+## How to play
+
+1. Select a puzzle from the dropdown or choose Today's Puzzle.
+2. Choose Fill, Mark Empty, or Clear, then click or drag across cells to paint.
+3. Match the clues for every row and column. Each number describes a group of consecutive filled cells; separate groups need at least one empty cell between them. A zero clue means the line has no filled cells.
+4. Green clues indicate solved lines. Pink highlights flag contradictions. Auto-mark solved lines marks remaining unknown cells as empty.
+5. Use Get Hint to reveal a filled cell when stuck. The timer, move count, and hint count track the current attempt.
+
+For keyboard play, Tab into the grid, use arrow keys to move, and press Space or Enter to paint with the selected tool. Tab leaves the grid so another tool can be selected. The celebration dialog supports Tab, Shift+Tab, and Escape; closing it returns focus to the previous control or cell.
+
+## Puzzles and progress
+
+The game includes 12 puzzles:
+
+- Easy, 5×5: Heart, Arrow, House
+- Medium, 10×10: Lantern, Umbrella, Rocket
+- Hard, 12×12: Sprout, Butterfly, Sailboat
+- Expert, 15×15: Compass Burst, Owl, Castle
+
+Completed puzzle IDs, solve statistics, best times, achievements, and the daily streak are saved in the browser's localStorage. Solve totals count repeat attempts; Completionist requires completing every puzzle in the catalog. A perfect solve uses no hints. The daily streak records days when Today's Puzzle is opened.
+
+## Current limits
+
+- Progress stays in the current browser and does not sync between devices. Clearing browser storage removes it. An unfinished board is not saved.
+- Contradiction highlighting checks filled runs against clues; it does not prove that every remaining move can lead to a solution.
+- Hints reveal a cell from the stored solution, rather than explaining a logical deduction.
+- The local game can run without internet access. The page also requests a GoatCounter page-view counter from `stats.dr.eamer.dev`; gameplay does not depend on it.
+- Keyboard controls and cell labels are provided, but screen-reader behavior has not been verified.
 
 ## Development
 
-### Local Testing
+The game uses plain JavaScript, CSS Grid, Pointer Events, and localStorage. `index.html` loads `style.css` and `app.js` with relative URLs, so it can be served from the site root or a subdirectory.
 
-Simply open `index.html` in a web browser. No server required.
-
-For file:// protocol testing, the code automatically adjusts resource paths.
-
-### Adding New Puzzles
-
-Edit the `rawPuzzles` array in `app.js`:
+To add a puzzle, edit the `rawPuzzles` array in `app.js`. Use a unique ID and equal-length rows, with `#` for filled cells and `.` for empty cells:
 
 ```javascript
 {
@@ -168,53 +57,17 @@ Edit the `rawPuzzles` array in `app.js`:
     size: "5×5",
     description: "Brief description",
     lines: [
-        "#.#.#",  // # = filled, . = empty
+        "..#..",
+        ".###.",
         "#####",
-        // ... more rows
+        ".###.",
+        "..#..",
     ],
 }
 ```
 
-### Customizing Styles
-
-Edit CSS variables in `style.css`:
-
-```css
-:root {
-    --bg: #eef2f7;          /* Background color */
-    --filled: #1d3557;       /* Filled cell color */
-    --contradiction: #ef476f; /* Error highlight color */
-    --cell-size: min(52px, 8vw); /* Cell size */
-}
-```
-
-## Future Enhancements
-
-Potential features for future versions:
-
-- Custom puzzle creator/editor
-- Puzzle import/export functionality
-- Hint system for stuck players
-- Timer and leaderboards
-- Color nonograms support
-- Puzzle generator algorithm
-- Multiplayer mode
-- Dark mode toggle
+Edit the CSS variables in `style.css` to customize colors, spacing, and cell size.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) file
-
-## Author
-
-**Luke Steuber**
-
-- Website: [lukesteuber.com](https://lukesteuber.com)
-- GitHub: [@lukeslp](https://github.com/lukeslp)
-- Bluesky: [@lukesteuber.com](https://bsky.app/profile/lukesteuber.com)
-
-## Acknowledgments
-
-- Inspired by the classic Japanese logic puzzle (originated in Japan, 1987)
-- Uses modern web standards for optimal performance
-- Designed with accessibility in mind
+MIT License. See [LICENSE](LICENSE).

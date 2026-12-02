@@ -312,7 +312,8 @@ const GameProgress = {
         if (progress.stats.perfectSolves >= 3 && !progress.achievements.includes('perfectionist')) {
             newAchievements.push({ id: 'perfectionist', name: 'Perfectionist', desc: 'Solved 3 puzzles without hints' });
         }
-        if (progress.stats.totalSolved >= progress.completed.length && !progress.achievements.includes('completionist')) {
+        const completedIds = new Set(progress.completed);
+        if (rawPuzzles.every(puzzle => completedIds.has(puzzle.id)) && !progress.achievements.includes('completionist')) {
             newAchievements.push({ id: 'completionist', name: 'Completionist', desc: 'Solved all available puzzles!' });
         }
 
@@ -364,6 +365,8 @@ const state = {
     tool: "fill",
     pointerId: null,
     strokeAction: null,
+    completionRecorded: false,
+    celebrationReturnFocus: null,
     // Performance tracking
     startTime: null,
     moveCount: 0,
@@ -375,6 +378,7 @@ const state = {
 };
 
 const elements = {
+    appShell: document.querySelector(".app-shell"),
     puzzlePicker: document.getElementById("puzzlePicker"),
     resetButton: document.getElementById("resetPuzzle"),
     shuffleButton: document.getElementById("newShuffled"),
@@ -521,14 +525,33 @@ function bindControls() {
     });
 
     elements.celebrationNext.addEventListener("click", () => {
-        elements.celebrationOverlay.style.display = 'none';
+        closeCelebration(false);
         shufflePuzzle();
+        focusCell(0, 0);
     });
 
     elements.celebrationClose.addEventListener("click", () => {
-        elements.celebrationOverlay.style.display = 'none';
+        closeCelebration();
     });
 
+    elements.celebrationOverlay.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            closeCelebration();
+        } else if (event.key === "Tab") {
+            const first = elements.celebrationNext;
+            const last = elements.celebrationClose;
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    });
+
+    elements.grid.addEventListener("keydown", handleGridKeyDown);
     elements.grid.addEventListener("pointerdown", handlePointerDown);
     elements.grid.addEventListener("pointermove", handlePointerMove);
     elements.grid.addEventListener("pointerup", handlePointerUp);
@@ -615,36 +638,46 @@ function buildGrid() {
     const { height, width } = state.puzzle;
     state.cells = Array.from({ length: height }, () => Array.from({ length: width }, () => null));
     elements.grid.innerHTML = "";
+    elements.grid.setAttribute("aria-rowcount", height);
+    elements.grid.setAttribute("aria-colcount", width);
     const frag = document.createDocumentFragment();
     for (let row = 0; row < height; row += 1) {
+        const rowElement = document.createElement("div");
+        rowElement.className = "grid-row";
+        rowElement.setAttribute("role", "row");
+        rowElement.setAttribute("aria-rowindex", row + 1);
         for (let col = 0; col < width; col += 1) {
             const cell = document.createElement("div");
             cell.className = "cell";
             cell.dataset.row = String(row);
             cell.dataset.col = String(col);
             cell.setAttribute("role", "gridcell");
-            cell.setAttribute("aria-label", `Row ${row + 1}, Column ${col + 1}`);
+            cell.setAttribute("aria-colindex", col + 1);
+            cell.tabIndex = row === 0 && col === 0 ? 0 : -1;
             if (row % 5 === 0) {
                 cell.style.borderTopWidth = "2px";
             }
             if (col % 5 === 0) {
                 cell.style.borderLeftWidth = "2px";
             }
-            frag.appendChild(cell);
+            rowElement.appendChild(cell);
             state.cells[row][col] = cell;
         }
+        frag.appendChild(rowElement);
     }
     elements.grid.appendChild(frag);
 }
 
 function resetBoard() {
     const { height, width } = state.puzzle;
+    state.completionRecorded = false;
     state.board = Array.from({ length: height }, () => Array(width).fill(CellState.UNKNOWN));
     state.cells.flat().forEach((cell) => {
         if (cell) {
             cell.classList.remove("filled", "marked", "contradiction", "hint-reveal");
         }
     });
+    state.cells.forEach((row, rowIdx) => row.forEach((_, colIdx) => syncCell(rowIdx, colIdx)));
 
     // Reset performance tracking
     state.startTime = Date.now();
@@ -670,6 +703,7 @@ function handlePointerDown(event) {
         return;
     }
     event.preventDefault();
+    focusCell(Number(cell.dataset.row), Number(cell.dataset.col));
     state.pointerId = event.pointerId;
     state.strokeAction = state.tool;
     if (elements.grid.setPointerCapture) {
@@ -699,6 +733,35 @@ function handlePointerUp(event) {
     state.strokeAction = null;
 }
 
+function focusCell(row, col) {
+    const previous = elements.grid.querySelector('.cell[tabindex="0"]');
+    if (previous) previous.tabIndex = -1;
+    const cell = state.cells[row][col];
+    cell.tabIndex = 0;
+    cell.focus();
+}
+
+function handleGridKeyDown(event) {
+    const cell = event.target.closest(".cell");
+    if (!cell || event.altKey || event.ctrlKey || event.metaKey) return;
+    let row = Number(cell.dataset.row);
+    let col = Number(cell.dataset.col);
+    switch (event.key) {
+        case "ArrowUp": row = Math.max(0, row - 1); break;
+        case "ArrowDown": row = Math.min(state.puzzle.height - 1, row + 1); break;
+        case "ArrowLeft": col = Math.max(0, col - 1); break;
+        case "ArrowRight": col = Math.min(state.puzzle.width - 1, col + 1); break;
+        case " ":
+        case "Enter":
+            event.preventDefault();
+            paintCell(cell, state.tool);
+            return;
+        default: return;
+    }
+    event.preventDefault();
+    focusCell(row, col);
+}
+
 function paintCell(cell, action) {
     const row = Number(cell.dataset.row);
     const col = Number(cell.dataset.col);
@@ -726,6 +789,9 @@ function updateCell(row, col, nextState) {
 
 function syncCell(row, col) {
     const cell = state.cells[row][col];
+    const label = state.board[row][col] === CellState.FILLED ? "filled" :
+        state.board[row][col] === CellState.MARKED ? "marked empty" : "unknown";
+    cell.setAttribute("aria-label", `Row ${row + 1}, Column ${col + 1}: ${label}. Row clues: ${state.puzzle.rowHints[row].join(", ")}. Column clues: ${state.puzzle.columnHints[col].join(", ")}.`);
     cell.classList.toggle("filled", state.board[row][col] === CellState.FILLED);
     cell.classList.toggle("marked", state.board[row][col] === CellState.MARKED);
 }
@@ -910,7 +976,7 @@ function loadDailyPuzzle() {
 function provideHint() {
     if (!state.puzzle) return;
 
-    // Find cells where we can give helpful hints
+    // Find cells for hints
     const hints = [];
 
     // Strategy 1: Find rows/columns that are nearly complete
@@ -967,6 +1033,8 @@ function provideHint() {
 }
 
 function handlePuzzleSolved() {
+    if (state.completionRecorded) return;
+    state.completionRecorded = true;
     const elapsedTime = Math.floor((Date.now() - state.startTime) / 1000);
 
     // Save progress
@@ -1022,10 +1090,26 @@ function showCelebration(time, newAchievements) {
     }
 
     // Show overlay
+    state.celebrationReturnFocus = document.activeElement;
     elements.celebrationOverlay.style.display = 'flex';
+    elements.appShell.inert = true;
+    elements.celebrationNext.focus();
 
     // Create confetti effect
     createConfetti();
+}
+
+function closeCelebration(restoreFocus = true) {
+    elements.celebrationOverlay.style.display = 'none';
+    elements.appShell.inert = false;
+    if (restoreFocus) {
+        if (state.celebrationReturnFocus?.isConnected && state.celebrationReturnFocus !== document.body) {
+            state.celebrationReturnFocus.focus();
+        } else {
+            focusCell(0, 0);
+        }
+    }
+    state.celebrationReturnFocus = null;
 }
 
 function displayAchievements(achievements) {
