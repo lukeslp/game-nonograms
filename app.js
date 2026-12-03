@@ -466,7 +466,7 @@ function init() {
     loadPuzzle(state.puzzles[0].id);
 }
 
-function populatePuzzlePicker() {
+function populatePuzzlePicker({ keepCurrent = false } = {}) {
     const filteredPuzzles = state.currentFilter === 'all'
         ? state.puzzles
         : state.puzzles.filter(p => p.difficulty === state.currentFilter);
@@ -486,7 +486,7 @@ function populatePuzzlePicker() {
     elements.puzzlePicker.appendChild(frag);
 
     // Select first available puzzle if current is filtered out
-    if (filteredPuzzles.length > 0 && !filteredPuzzles.find(p => p.id === state.puzzle?.id)) {
+    if (!keepCurrent && filteredPuzzles.length > 0 && !filteredPuzzles.find(p => p.id === state.puzzle?.id)) {
         loadPuzzle(filteredPuzzles[0].id);
     }
 }
@@ -1050,7 +1050,9 @@ function handlePuzzleSolved() {
 
     // Update displays
     updateProgressDisplay();
-    populatePuzzlePicker(); // Refresh to show checkmark
+    // Refresh to show checkmark. Keep the solved puzzle on the board even when
+    // the difficulty filter hides it (Shuffle and Today's Puzzle ignore the filter).
+    populatePuzzlePicker({ keepCurrent: true });
 
     // Show celebration
     showCelebration(elapsedTime, newAchievements);

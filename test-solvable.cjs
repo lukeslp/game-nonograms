@@ -36,6 +36,8 @@
  *     clues, and the page must accept each picture as an answer to them;
  *   - hints: every hinted square is filled in the stored picture, and hints
  *     alone finish each picture;
+ *   - a solve with a difficulty filter set celebrates the puzzle that was
+ *     solved and leaves it on the board;
  *   - Today's Puzzle: for every calendar date from 2026 through 2028, at
  *     eight times of day including the seconds around midnight, and at every
  *     minute of each day whose length is not 24 hours (measured, so the
@@ -660,6 +662,32 @@ stored.forEach((raw, index) => {
 function ones(g) { const o = []; g.flat().forEach((v, i) => { if (v) o.push(i); }); return o; }
 function zeros(g) { const o = []; g.flat().forEach((v, i) => { if (!v) o.push(i); }); return o; }
 function pickOf(list, rnd) { return list[Math.floor(rnd() * list.length)]; }
+
+// With a difficulty filter set, solving a puzzle outside the filter must celebrate that puzzle.
+{
+  checked++;
+  const page = openPage();
+  page.doc.querySelectorAll('.filter-btn').find((b) => b.dataset.filter === 'easy').fire('click');
+  // Today's Puzzle ignores the filter; pick a date whose puzzle is not an easy one.
+  let date = null;
+  for (const [y, m, d] of datesOf([2026])) if (dailyIndex(y, m, d, stored.length) >= 3) { date = [y, m, d]; break; }
+  page.setNow(new Date(date[0], date[1] - 1, date[2], 12).getTime());
+  page.el('dailyPuzzleBtn').fire('click');
+  const id = page.get('state.puzzle.id'), raw = stored.find((p) => p.id === id);
+  if (raw.difficulty === 'easy') fail('Easy filter case', `Today's Puzzle on ${iso(...date)} is ${id}, an easy one; the case needs a puzzle the filter hides`);
+  const pic = raw.lines.map((l) => [...l].map((ch) => (ch === '#' ? 1 : 0)));
+  const cl = cluesOf(pic);
+  const where = `solve ${id} with the Easy filter on (Today's Puzzle on ${iso(...date)})`;
+  let threw = null;
+  try { for (let r = 0; r < pic.length; r++) for (let c = 0; c < pic[0].length; c++) if (pic[r][c]) page.paint(r, c, 'fill'); } catch (e) { threw = e; }
+  const text = page.el('celebrationStats').innerHTML, moves = pic.flat().reduce((a, b) => a + b, 0);
+  if (threw) fail(where, `the last paint threw: ${threw.message}`);
+  if (!page.progress().completed.includes(id)) fail(where, 'the solve was not saved');
+  if (!text.includes(`<strong>${raw.name}</strong>`)) fail(where, `the celebration names the wrong puzzle: ${text.replace(/\s+/g, ' ').trim()}`);
+  else if (!text.includes(`Moves: ${moves}<`)) fail(where, `the celebration shows the wrong move count: ${text.replace(/\s+/g, ' ').trim()}`);
+  if (page.get('state.puzzle.id') !== id) fail(where, `the board jumped to ${page.get('state.puzzle.id')} at the moment of the solve`);
+  else if (!answers(page.filled(), cl.rows, cl.cols)) fail(where, 'the solved grid was wiped at the moment of the solve');
+}
 
 // Random pictures through the page's own clue maker and win test; random grids for green and pink.
 {
