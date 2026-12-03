@@ -1044,6 +1044,10 @@ function handlePuzzleSolved() {
     state.completionRecorded = true;
     const elapsedTime = Math.floor((Date.now() - state.startTime) / 1000);
 
+    // Compare with the best time before this solve is saved over it
+    const previousBest = GameProgress.load().stats.fastestTimes[state.puzzle.id];
+    const isNewBest = !previousBest || elapsedTime < previousBest;
+
     // Save progress
     const updatedProgress = GameProgress.markCompleted(state.puzzle.id, elapsedTime, state.hintsUsed);
     state.progress = updatedProgress;
@@ -1058,13 +1062,11 @@ function handlePuzzleSolved() {
     populatePuzzlePicker({ keepCurrent: true });
 
     // Show celebration
-    showCelebration(elapsedTime, newAchievements);
+    showCelebration(elapsedTime, newAchievements, isNewBest);
 }
 
-function showCelebration(time, newAchievements) {
+function showCelebration(time, newAchievements, isNewBest) {
     const isPerfect = state.hintsUsed === 0;
-    const isNewBest = !state.progress.stats.fastestTimes[state.puzzle.id] ||
-                      time < state.progress.stats.fastestTimes[state.puzzle.id];
 
     // Set celebration title
     if (isPerfect && isNewBest) {

@@ -38,6 +38,8 @@
  *     alone finish each picture;
  *   - a hint left pending by a puzzle change or by Reset never paints a
  *     square of the new grid;
+ *   - a first solve with no hints is a new best time, and a slower second
+ *     solve is not;
  *   - a solve with a difficulty filter set celebrates the puzzle that was
  *     solved and leaves it on the board;
  *   - Today's Puzzle: for every calendar date from 2026 through 2028, at
@@ -685,6 +687,24 @@ function pickOf(list, rnd) { return list[Math.floor(rnd() * list.length)]; }
   again.wait(1500);
   const strayAfterReset = again.filled().flat().reduce((a, b) => a + b, 0);
   if (strayAfterReset) fail('hint then Reset (castle)', `the hint asked for before Reset filled ${strayAfterReset} square(s) of the fresh grid (hint count now ${again.get('state.hintsUsed')})`);
+}
+
+// A first solve is a new best time and says so.
+{
+  checked++;
+  const page = openPage();
+  page.pick('heart');
+  const pic = stored.find((p) => p.id === 'heart').lines.map((l) => [...l].map((ch) => (ch === '#' ? 1 : 0)));
+  const cl = cluesOf(pic);
+  page.wait(30000);
+  paintTo(page, pic, cl.rows, cl.cols, 'first solve of heart');
+  const title = page.el('celebrationTitle').textContent;
+  if (!/Perfect Solve/.test(title)) fail('first solve of heart, no hints', `a first solve with no hints is a perfect solve and a new best time, but the title is "${title}"`);
+  page.closeCelebration(); page.reset(); page.wait(50000);
+  paintTo(page, pic, cl.rows, cl.cols, 'slower second solve of heart');
+  const title2 = page.el('celebrationTitle').textContent;
+  if (!/Flawless Victory/.test(title2)) fail('slower second solve of heart, no hints', `a slower solve with no hints is not a new best time, but the title is "${title2}"`);
+  if (page.progress().stats.fastestTimes.heart !== 30) fail('slower second solve of heart', `best time should stay 30, saved ${page.progress().stats.fastestTimes.heart}`);
 }
 
 // With a difficulty filter set, solving a puzzle outside the filter must celebrate that puzzle.
