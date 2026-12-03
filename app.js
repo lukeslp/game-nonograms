@@ -336,8 +336,12 @@ const GameProgress = {
     },
     checkDailyStreak() {
         const progress = this.load();
-        const today = new Date().toDateString();
-        const yesterday = new Date(Date.now() - 86400000).toDateString();
+        const now = new Date();
+        const today = now.toDateString();
+        // The calendar date before today. Subtracting 24 hours goes back two
+        // dates in the first hour after a 23-hour day, and stays on today in
+        // the last hour of a 25-hour day.
+        const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString();
 
         if (progress.lastDaily === today) {
             return progress.dailyStreak;

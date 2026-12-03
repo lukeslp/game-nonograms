@@ -45,7 +45,13 @@
  *     TZ=Pacific/Kiritimati, UTC, America/Los_Angeles and America/Santiago,
  *     twice each, and must be complete and identical in all of them. "Today"
  *     in app.js is the device's local calendar date
- *     (new Date().toDateString()), so the puzzle changes at local midnight.
+ *     (new Date().toDateString()), so the puzzle changes at local midnight;
+ *   - the daily streak: opening Today's Puzzle on consecutive local dates
+ *     adds one, the same date changes nothing, a missed date goes back to
+ *     one. Checked for all of 2026 through 2028 at nine times of day in each
+ *     time zone, plus alternating late and early opens, gaps and double
+ *     opens, and, on every day whose length is not 24 hours and the day
+ *     after it, an open every ten minutes after an open the day before.
  *
  * The default N is 300. The full audit ran --seeds 5000. */
 'use strict';
@@ -57,6 +63,16 @@ const APP_SRC = fs.readFileSync(path.join(HERE, 'app.js'), 'utf8');
 const HTML_SRC = fs.readFileSync(path.join(HERE, 'index.html'), 'utf8');
 const ZONES = ['Pacific/Kiritimati', 'UTC', 'America/Los_Angeles', 'America/Santiago'];
 const YEARS = [2026, 2027, 2028];
+
+// Named cases that always run. Each is [time zone, instant (UTC), the local
+// date of that instant, why]: Today's Puzzle is opened at noon on the local
+// date before and then at this instant, and the streak must go from 1 to 2.
+const STREAK_REGRESSION = [
+  ['America/Los_Angeles', '2026-03-09T07:30:00Z', [2026, 3, 9], '00:30 on the day after the clocks go forward'],
+  ['America/Los_Angeles', '2026-11-02T07:30:00Z', [2026, 11, 1], '23:30 on the day the clocks go back'],
+  ['America/Santiago', '2026-09-07T03:30:00Z', [2026, 9, 7], '00:30 on the day after the clocks go forward at midnight'],
+  ['America/Santiago', '2026-04-05T03:30:00Z', [2026, 4, 4], '23:30 the second time, on the day the clocks go back at midnight'],
+];
 
 function argValue(name, fallback) {
   const i = process.argv.indexOf(name);
@@ -398,6 +414,60 @@ function dailyReport() {
     }
   }
 
+  // The streak. Each plan is a list of opens [y, m, d, hh, mm, ss] in order.
+  const all = [...datesOf(YEARS)];
+  const plans = [];
+  for (const [hh, mm, ss] of [[0, 0, 0], [0, 0, 30], [0, 30, 0], [1, 30, 0], [2, 30, 0], [12, 0, 0], [23, 0, 0], [23, 30, 0], [23, 59, 30]]) {
+    plans.push([`every day at ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`, all.map((x) => [...x, hh, mm, ss])]);
+  }
+  plans.push(['late one day, early the next', all.map((x, i) => [...x, ...(i % 2 ? [0, 0, 30] : [23, 59, 30])])]);
+  plans.push(['early one day, late the next', all.map((x, i) => [...x, ...(i % 2 ? [23, 59, 30] : [0, 0, 30])])]);
+  plans.push(['a missed day now and then', all.filter((x, i) => i % 5 !== 3 && i % 17 !== 9).map((x) => [...x, 9, 15, 0])]);
+  plans.push(['twice a day', all.flatMap((x) => [[...x, 7, 0, 0], [...x, 22, 45, 0]])]);
+  for (const [name, opens] of plans) {
+    const p = openPage({ now: local(2025, 12, 31, 12, 0).getTime() });
+    let want = 0, last = null;
+    for (const [y, m, d, hh, mm, ss] of opens) {
+      const t = local(y, m, d, hh, mm, ss);
+      if (!onDate(t, y, m, d)) { out.skipped++; continue; }
+      const n = dayNumber(y, m, d);
+      want = last === null ? 1 : n === last ? want : n === last + 1 ? want + 1 : 1;
+      last = n;
+      p.setNow(t.getTime());
+      p.el('dailyPuzzleBtn').fire('click');
+      out.streakOpens++;
+      const stored = p.progress().dailyStreak;
+      if (stored !== want) { bad(`streak (${name}) ${iso(y, m, d)} at ${t.toTimeString().slice(0, 8)}: expected ${want}, stored ${stored}`); want = stored; }
+    }
+  }
+  // Open at noon on the local date before [y, m, d], then at instant t (which
+  // falls on [y, m, d]): the streak must be 1 and then 2.
+  const twoDays = (y, m, d, t, label) => {
+    const prev = dayNumber(y, m, d) - 1;
+    const pd = [...datesOf([y - 1, y])].find(([a, b, c]) => dayNumber(a, b, c) === prev);
+    const p = openPage({ now: local(2025, 12, 31, 12, 0).getTime() });
+    p.setNow(local(pd[0], pd[1], pd[2], 12, 0).getTime());
+    p.el('dailyPuzzleBtn').fire('click');
+    const first = p.progress().dailyStreak;
+    p.setNow(t);
+    if (!onDate(new Date(t), y, m, d)) { bad(`${label}: ${new Date(t).toString()} is not on ${iso(y, m, d)} here; the case is wrong`); return; }
+    p.el('dailyPuzzleBtn').fire('click');
+    out.streakOpens += 2;
+    const second = p.progress().dailyStreak;
+    if (first !== 1 || second !== 2) bad(`${label}: after an open at noon on ${iso(...pd)} the streak is ${first}, then ${second} after an open at ${new Date(t).toTimeString().slice(0, 8)} on ${iso(y, m, d)}; expected 1, then 2`);
+  };
+  // Every day that is not 24 hours long, and the day after it, every ten minutes.
+  for (const day of out.clockChangeDays) {
+    const [y, m, d] = day.split('-').map(Number);
+    for (const [yy, mm2, dd] of [[y, m, d], [y, m, d + 1]].map(([a, b, c]) => { const t = local(a, b, c, 12, 0); return [t.getFullYear(), t.getMonth() + 1, t.getDate()]; })) {
+      const start = local(yy, mm2, dd, 0, 0).getTime(), stop = local(yy, mm2, dd + 1, 0, 0).getTime();
+      for (let t = start; t < stop; t += 600000) twoDays(yy, mm2, dd, t, `streak across a clock change, ${iso(yy, mm2, dd)}`);
+    }
+  }
+  for (const [tz, instant, [y, m, d], why] of STREAK_REGRESSION) {
+    if (tz !== out.tz) continue;
+    twoDays(y, m, d, Date.parse(instant), `streak regression ${instant} (${why})`);
+  }
   process.stdout.write(JSON.stringify(out));
 }
 if (process.argv.includes('--daily-report')) { dailyReport(); process.exit(0); }
