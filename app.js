@@ -1022,8 +1022,11 @@ function provideHint() {
         state.hintsUsed++;
         updatePerformanceDisplay();
 
-        // Optionally apply the hint (for easier difficulty)
+        // Optionally apply the hint (for easier difficulty). Skip it if the
+        // grid was reset or another puzzle was loaded in the meantime.
+        const board = state.board;
         setTimeout(() => {
+            if (state.board !== board) return;
             if (state.board[hint.row][hint.col] === CellState.UNKNOWN) {
                 updateCell(hint.row, hint.col, CellState.FILLED);
                 evaluateBoard();

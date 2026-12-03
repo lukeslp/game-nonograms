@@ -36,6 +36,8 @@
  *     clues, and the page must accept each picture as an answer to them;
  *   - hints: every hinted square is filled in the stored picture, and hints
  *     alone finish each picture;
+ *   - a hint left pending by a puzzle change or by Reset never paints a
+ *     square of the new grid;
  *   - a solve with a difficulty filter set celebrates the puzzle that was
  *     solved and leaves it on the board;
  *   - Today's Puzzle: for every calendar date from 2026 through 2028, at
@@ -662,6 +664,28 @@ stored.forEach((raw, index) => {
 function ones(g) { const o = []; g.flat().forEach((v, i) => { if (v) o.push(i); }); return o; }
 function zeros(g) { const o = []; g.flat().forEach((v, i) => { if (!v) o.push(i); }); return o; }
 function pickOf(list, rnd) { return list[Math.floor(rnd() * list.length)]; }
+
+// A hint asked for on one puzzle must not paint the next puzzle.
+{
+  checked++;
+  const page = openPage({ random: rng(3) });
+  page.pick('castle');
+  page.el('hintButton').fire('click');
+  page.pick('heart');
+  let threw = null;
+  try { page.wait(1500); } catch (e) { threw = e; }
+  const stray = page.filled().flat().reduce((a, b) => a + b, 0);
+  if (threw) fail('hint then switch puzzle (castle to heart)', `the pending hint threw on the new puzzle: ${threw.message}`);
+  else if (stray) fail('hint then switch puzzle (castle to heart)', `the pending hint filled ${stray} square(s) of the new puzzle`, { board: page.filled().map((x) => x.join('')) });
+  // The same for Reset: the hint was asked for on the old grid, so it must not land, uncounted, on the fresh one.
+  const again = openPage({ random: rng(4) });
+  again.pick('castle');
+  again.el('hintButton').fire('click');
+  again.reset();
+  again.wait(1500);
+  const strayAfterReset = again.filled().flat().reduce((a, b) => a + b, 0);
+  if (strayAfterReset) fail('hint then Reset (castle)', `the hint asked for before Reset filled ${strayAfterReset} square(s) of the fresh grid (hint count now ${again.get('state.hintsUsed')})`);
+}
 
 // With a difficulty filter set, solving a puzzle outside the filter must celebrate that puzzle.
 {
