@@ -373,12 +373,23 @@ body {
 }
 
 /* Grid Cells */
+.grid-row {
+    display: contents;
+}
+
 .cell {
     background: var(--color-empty);
     border: var(--grid-border-thin) solid var(--color-border);
     position: relative;
     cursor: pointer;
     transition: background var(--transition-fast);
+}
+
+.cell:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -4px;
+    box-shadow: inset 0 0 0 6px #000;
+    z-index: 1;
 }
 
 /* Heavy borders every 5 cells for better visual grouping */
