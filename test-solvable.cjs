@@ -51,7 +51,8 @@
  *     one. Checked for all of 2026 through 2028 at nine times of day in each
  *     time zone, plus alternating late and early opens, gaps and double
  *     opens, and, on every day whose length is not 24 hours and the day
- *     after it, an open every ten minutes after an open the day before.
+ *     after it, an open every ten minutes after an open the day before;
+ *   - the streak shown on the page must be the number stored.
  *
  * The default N is 300. The full audit ran --seeds 5000. */
 'use strict';
@@ -426,7 +427,7 @@ function dailyReport() {
   plans.push(['twice a day', all.flatMap((x) => [[...x, 7, 0, 0], [...x, 22, 45, 0]])]);
   for (const [name, opens] of plans) {
     const p = openPage({ now: local(2025, 12, 31, 12, 0).getTime() });
-    let want = 0, last = null;
+    let want = 0, last = null, shownWrong = 0;
     for (const [y, m, d, hh, mm, ss] of opens) {
       const t = local(y, m, d, hh, mm, ss);
       if (!onDate(t, y, m, d)) { out.skipped++; continue; }
@@ -436,9 +437,11 @@ function dailyReport() {
       p.setNow(t.getTime());
       p.el('dailyPuzzleBtn').fire('click');
       out.streakOpens++;
-      const stored = p.progress().dailyStreak;
+      const stored = p.progress().dailyStreak, text = p.el('dailyStreak').textContent;
       if (stored !== want) { bad(`streak (${name}) ${iso(y, m, d)} at ${t.toTimeString().slice(0, 8)}: expected ${want}, stored ${stored}`); want = stored; }
+      if (!String(text).startsWith(`${stored} `) && !shownWrong++) bad(`streak shown (${name}) ${iso(y, m, d)}: stored ${stored} but the page shows "${text}"`);
     }
+    if (shownWrong > 1) bad(`streak shown (${name}): the page showed a number other than the stored streak after ${shownWrong} of ${opens.length} opens`);
   }
   // Open at noon on the local date before [y, m, d], then at instant t (which
   // falls on [y, m, d]): the streak must be 1 and then 2.

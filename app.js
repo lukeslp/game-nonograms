@@ -973,7 +973,7 @@ function loadDailyPuzzle() {
     const index = seed % state.puzzles.length;
     const dailyPuzzle = state.puzzles[index];
     loadPuzzle(dailyPuzzle.id);
-    GameProgress.checkDailyStreak();
+    state.progress.dailyStreak = GameProgress.checkDailyStreak();
     updateProgressDisplay();
 }
 
