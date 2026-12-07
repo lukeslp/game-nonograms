@@ -336,8 +336,12 @@ const GameProgress = {
     },
     checkDailyStreak() {
         const progress = this.load();
-        const today = new Date().toDateString();
-        const yesterday = new Date(Date.now() - 86400000).toDateString();
+        const now = new Date();
+        const today = now.toDateString();
+        // The calendar date before today. Subtracting 24 hours goes back two
+        // dates in the first hour after a 23-hour day, and stays on today in
+        // the last hour of a 25-hour day.
+        const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString();
 
         if (progress.lastDaily === today) {
             return progress.dailyStreak;
@@ -462,7 +466,7 @@ function init() {
     loadPuzzle(state.puzzles[0].id);
 }
 
-function populatePuzzlePicker() {
+function populatePuzzlePicker({ keepCurrent = false } = {}) {
     const filteredPuzzles = state.currentFilter === 'all'
         ? state.puzzles
         : state.puzzles.filter(p => p.difficulty === state.currentFilter);
@@ -482,7 +486,7 @@ function populatePuzzlePicker() {
     elements.puzzlePicker.appendChild(frag);
 
     // Select first available puzzle if current is filtered out
-    if (filteredPuzzles.length > 0 && !filteredPuzzles.find(p => p.id === state.puzzle?.id)) {
+    if (!keepCurrent && filteredPuzzles.length > 0 && !filteredPuzzles.find(p => p.id === state.puzzle?.id)) {
         loadPuzzle(filteredPuzzles[0].id);
     }
 }
@@ -969,7 +973,7 @@ function loadDailyPuzzle() {
     const index = seed % state.puzzles.length;
     const dailyPuzzle = state.puzzles[index];
     loadPuzzle(dailyPuzzle.id);
-    GameProgress.checkDailyStreak();
+    state.progress.dailyStreak = GameProgress.checkDailyStreak();
     updateProgressDisplay();
 }
 
@@ -1018,8 +1022,11 @@ function provideHint() {
         state.hintsUsed++;
         updatePerformanceDisplay();
 
-        // Optionally apply the hint (for easier difficulty)
+        // Optionally apply the hint (for easier difficulty). Skip it if the
+        // grid was reset or another puzzle was loaded in the meantime.
+        const board = state.board;
         setTimeout(() => {
+            if (state.board !== board) return;
             if (state.board[hint.row][hint.col] === CellState.UNKNOWN) {
                 updateCell(hint.row, hint.col, CellState.FILLED);
                 evaluateBoard();
@@ -1037,6 +1044,10 @@ function handlePuzzleSolved() {
     state.completionRecorded = true;
     const elapsedTime = Math.floor((Date.now() - state.startTime) / 1000);
 
+    // Compare with the best time before this solve is saved over it
+    const previousBest = GameProgress.load().stats.fastestTimes[state.puzzle.id];
+    const isNewBest = !previousBest || elapsedTime < previousBest;
+
     // Save progress
     const updatedProgress = GameProgress.markCompleted(state.puzzle.id, elapsedTime, state.hintsUsed);
     state.progress = updatedProgress;
@@ -1046,16 +1057,16 @@ function handlePuzzleSolved() {
 
     // Update displays
     updateProgressDisplay();
-    populatePuzzlePicker(); // Refresh to show checkmark
+    // Refresh to show checkmark. Keep the solved puzzle on the board even when
+    // the difficulty filter hides it (Shuffle and Today's Puzzle ignore the filter).
+    populatePuzzlePicker({ keepCurrent: true });
 
     // Show celebration
-    showCelebration(elapsedTime, newAchievements);
+    showCelebration(elapsedTime, newAchievements, isNewBest);
 }
 
-function showCelebration(time, newAchievements) {
+function showCelebration(time, newAchievements, isNewBest) {
     const isPerfect = state.hintsUsed === 0;
-    const isNewBest = !state.progress.stats.fastestTimes[state.puzzle.id] ||
-                      time < state.progress.stats.fastestTimes[state.puzzle.id];
 
     // Set celebration title
     if (isPerfect && isNewBest) {

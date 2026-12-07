@@ -68,6 +68,16 @@ To add a puzzle, edit the `rawPuzzles` array in `app.js`. Use a unique ID and eq
 
 Edit the CSS variables in `style.css` to customize colors, spacing, and cell size.
 
+## Tests
+
+`node test-solvable.cjs` checks the game logic in Node with nothing to install. It runs `app.js`
+unchanged against a small stand-in for the page, with its own line solver for the clues. It checks
+that every picture has exactly one answer, that the page calls a grid solved exactly when it
+matches the clues, that hints and best times behave, and that Today's Puzzle and the daily streak
+follow the local calendar date in four time zones, across clock changes. `--seeds N` sets how many
+random pictures go through the clue maker (300 by default). It exits 1 on any failure and takes
+under a minute.
+
 ## License
 
 MIT License. See [LICENSE](LICENSE).
